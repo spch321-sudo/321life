@@ -836,6 +836,51 @@ function ckParse(t){
   if(o&&o.title){if(cut)o.cut=true;return o;}
   return {raw:t};
 }
+/* ---------- 小智回答：逐字顯示（串流，-st1205）：Worker 回 text/event-stream 就邊收邊畫；回 JSON 就照舊一次顯示 ---------- */
+var XI_STREAM_OK=typeof ReadableStream==="function"&&typeof TextDecoder==="function"&&typeof Response!=="undefined"&&"body" in Response.prototype&&!!window.AbortController&&!!window.fetch;
+function xiReadSSE(res,onDelta,idleMs,ac){
+  var rd=res.body.getReader(),dec=new TextDecoder("utf-8"),buf="",out="",stop="",err="",cut=false,idle=0;
+  function arm(){clearTimeout(idle);idle=setTimeout(function(){try{ac.abort();}catch(e){}},idleMs);}
+  function eat(blk){blk.split(/\r?\n/).forEach(function(line){
+    if(line.indexOf("data:")!==0)return;
+    var j;try{j=JSON.parse(line.slice(5).trim());}catch(e){return;}if(!j)return;
+    if(j.type==="content_block_delta"&&j.delta&&j.delta.type==="text_delta"&&j.delta.text){out+=j.delta.text;if(onDelta)onDelta(out);}
+    else if(j.type==="message_delta"&&j.delta&&j.delta.stop_reason)stop=j.delta.stop_reason;
+    else if(j.type==="error")err=(j.error&&j.error.message)||"stream error";
+  });}
+  arm();
+  function pump(){return rd.read().then(function(x){
+    if(x.done)return;arm();buf+=dec.decode(x.value,{stream:true});
+    var k;while((k=buf.search(/\r?\n\r?\n/))>=0){var blk=buf.slice(0,k);buf=buf.slice(k).replace(/^\r?\n\r?\n/,"");eat(blk);}
+    return pump();
+  });}
+  return pump().then(function(){if(buf.trim())eat(buf);},function(){cut=true;}).then(function(){clearTimeout(idle);return {out:out,stop:stop,err:err,cut:cut};});
+}
+/* 與 xiCall 同樣的回呼：done(err,txt,cut,d)；空串流時 done 會收到 empty=true，由呼叫端改用 xiCall 再試 */
+function xiStream(sys,msgs,maxTok,onDelta,done){
+  var ac=new AbortController(),tm=setTimeout(function(){try{ac.abort();}catch(e){}},120000),fin=false;
+  function end(err,txt,cut,d,empty){if(fin)return;fin=true;clearTimeout(tm);done(err,txt,cut,d,empty);}
+  fetch(XI_ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json"},signal:ac.signal,
+    body:JSON.stringify({model:XI_MODEL,max_tokens:maxTok,system:sys,messages:msgs,stream:true})}).then(function(res){
+    if(!res.ok){end(T("小智暫時連不上（{0}），請稍後再試一次。",res.status||T("網路")));return;}
+    var ct=(res.headers&&res.headers.get&&res.headers.get("content-type"))||"";
+    if(/text\/event-stream/i.test(ct)&&res.body&&res.body.getReader){
+      clearTimeout(tm);   /* 已經開始收字，改由「閒置 30 秒」把關 */
+      return xiReadSSE(res,onDelta,30000,ac).then(function(g){
+        var t=g.out;if(!t){end(null,"",false,null,true);return;}
+        var sr=(g.cut||g.err)?"max_tokens":(g.stop||"");   /* 中途斷線：已收到的字當作被截斷，交給「接著寫完」 */
+        end(null,t,isCut({stop_reason:sr},t),{stop_reason:sr});
+      });
+    }
+    return res.text().then(function(txt){
+      try{var d=JSON.parse(txt),t=extractReply(d);if(!t)throw 0;end(null,t,isCut(d,t),d);}
+      catch(e){end(T("小智的回覆讀不出來，請再試一次。"));}
+    });
+  })["catch"](function(e){
+    if(e&&e.name==="AbortError")end(T("等太久沒有回應，請再試一次。"));
+    else end(T("網路連不上小智，連上網路後再試一次。"));
+  });
+}
 function xiCall(sys,msgs,maxTok,done){
   var x;try{x=new XMLHttpRequest();}catch(e){done(T("這個瀏覽器無法連線"));return;}
   var fin=false;function end(err,txt,cut,d){if(fin)return;fin=true;done(err,txt,cut,d);}
@@ -867,17 +912,21 @@ function joinCont(a,b){
   var nl=/^(#|>|-|\*|\d+[.、]|\|)/.test(trim(b))&&!/\n$/.test(a);
   return a+(nl?"\n\n":"")+b;
 }
-function xiChat(sys,msgs,maxTok,max,onPart,done){
-  var acc="";
+function xiChat(sys,msgs,maxTok,max,onPart,done,onLive){
+  var acc="",noStream=false;
   (function round(k){
     var ms=msgs.slice();if(k){ms.push({role:"assistant",content:acc});ms.push({role:"user",content:T("請從中斷的地方直接接著寫完，不要重複前面已經寫過的內容，也不要加開場白。")});}
-    xiCall(sys,ms,maxTok,function(err,txt,cut,d){
+    var base=k?acc:"",want=!!onLive&&XI_STREAM_OK&&!noStream;
+    function got(err,txt,cut,d,empty){
+      if(empty){noStream=true;round(k);return;}   /* 空串流：改用非串流再試一次 */
       if(err){if(acc){done(null,acc);return;}done(err);return;}
       var sure=d&&(d.stop_reason||d.finish_reason);
       acc=k?joinCont(acc,txt):txt;
       if(cut&&k<(sure?max:1)){if(onPart)onPart(acc);round(k+1);return;}
       done(null,acc);
-    });
+    }
+    if(want)xiStream(sys,ms,maxTok,function(part){onLive(base?joinCont(base,part):part);},got);
+    else xiCall(sys,ms,maxTok,got);
   })(0);
 }
 function crisisSheet(){openSheet('<div class="sheet-title">'+T("你不是一個人")+'<button class="sheet-x" data-sa="close" aria-label="'+T("關閉")+'">✕</button></div><div class="md">'+mdHTML(crisisCard())+'</div>',"crisissheet");}
@@ -1095,7 +1144,7 @@ app.addEventListener("click",function(e){
     jdraft=null;render();toast(T("已儲存，榮耀歸給耶穌"));
   }
 });
-var APPVER="2.0.202611271200-xz1103-au1103-xzm1103-rf1105-cs1109-nv1109-ac1111-lg1111-ml1127";
+var APPVER="2.0.202611271200-xz1103-au1103-xzm1103-rf1105-cs1109-nv1109-ac1111-lg1111-ml1127-st1205";
 var SVC={xz:XI_ENDPOINT,tts:"https://azure-tts.spch321.workers.dev",model:XI_MODEL};
 var VOICES={
   ko:[["ko-KR-InJoonNeural","인준"],["ko-KR-SunHiNeural","선희"],["ko-KR-HyunsuMultilingualNeural","현수"]],
@@ -1886,7 +1935,7 @@ function chatLogHtml(){
   eachA(CHAT,function(m,i){
     if(m.role==="user"){h+='<div class="msg user">'+esc(m.text)+'</div>';return;}
     var lg=!m.wait&&!m.cont&&msgLong(m),fd=lg&&m.fold;
-    h+='<div class="msg ai'+(fd?" fold":"")+'" id="msg'+i+'"><div class="msg-body md">'+(m.wait?'<span class="typing"><i></i><i></i><i></i></span> '+esc(T("小智正在思想……")):mdHTML(m.text))+(m.cont?'<p class="small"><span class="typing"><i></i><i></i><i></i></span> '+esc(T("小智還在接著寫…"))+'</p>':'')+'</div>'+
+    h+='<div class="msg ai'+(fd?" fold":"")+'" id="msg'+i+'"><div class="msg-body md">'+(m.wait?'<span class="typing"><i></i><i></i><i></i></span> '+esc(T("小智正在思想……")):mdHTML(m.text))+(m.cont&&!m.live?'<p class="small"><span class="typing"><i></i><i></i><i></i></span> '+esc(T("小智還在接著寫…"))+'</p>':'')+'</div>'+
       (lg?'<button class="msg-more" data-xa="fold" data-i="'+i+'">'+esc(T(fd?"展開全文 ▾":"收合 ▴"))+'</button>':'')+
       (m.wait||m.cont?'':'<div class="msg-actions"><button class="msg-act'+(isFav(m.text)?" on":"")+'" data-xa="fav" data-i="'+i+'">★ '+T("收藏")+'</button><button class="msg-act" data-xa="share" data-i="'+i+'">↗ '+T("分享")+'</button><button class="msg-act" data-xa="copy" data-i="'+i+'">⧉ '+T("複製")+'</button><button class="msg-act" data-xa="tts" data-i="'+i+'">🔊 '+T("朗讀")+'</button><button class="msg-act" data-xa="card" data-i="'+i+'">🖼 '+T("做成美圖")+'</button><button class="msg-act" data-xa="del" data-i="'+i+'" aria-label="'+T("刪除")+'">✕</button></div>')+'</div>';
     if(i===lk&&!chatBusy){var fu="";eachA(FU,function(f){fu+='<button class="fu-chip" data-xa="q" data-q="'+esc(T(f[2]))+'">'+f[0]+' '+esc(T(f[1]))+'</button>';});h+='<div class="fu"><span class="small">'+T("接著問：")+'</span>'+fu+'</div>';}
@@ -1916,12 +1965,31 @@ function sendChat(text){
   CHAT.push({role:"ai",text:"",wait:true,src:src});if(CHAT.length>60)CHAT=CHAT.slice(-60);chatBusy=true;paintChat();
   var msgs=[];eachA(CHAT,function(m){if(!m.wait&&m.text&&!m.err&&!m.crisis)msgs.push({role:m.role==="user"?"user":"assistant",content:m.text});});msgs=msgs.slice(-12);
   while(msgs.length&&msgs[0].role!=="user")msgs.shift();
-  var last=CHAT[CHAT.length-1];
-  xiChat(xzSys(),msgs,XZ2.maxTokens(),4,function(part){last.wait=false;last.cont=true;last.text=part;if(XZ.open)paintChat();},function(err,txt){
+  var last=CHAT[CHAT.length-1],LV={shown:false,timer:0,txt:"",any:false};
+  function keepPaint(){var lg=$("chatlog"),bd=$("xzb"),y=bd?bd.scrollTop:0;if(!lg)return;lg.innerHTML=chatLogHtml();paintSay();if(bd)bd.scrollTop=y;}
+  /* 逐字顯示：第一個字到才整頁重畫一次（「思想中」換成回答），之後只更新這一則的內文，約每 100 毫秒一次 */
+  function liveShow(part){
+    LV.txt=part;last.text=part;
+    if(!LV.shown){
+      var first=!LV.any;LV.shown=true;LV.any=true;last.wait=false;last.cont=true;last.live=true;
+      if(XZ.open){
+        if(first){paintChat();setTimeout(function(){var el=$("msg"+CHAT.indexOf(last)),bd=$("xzb");if(el&&bd){try{bd.scrollTop+=el.getBoundingClientRect().top-bd.getBoundingClientRect().top-8;}catch(e){}}},80);}
+        else keepPaint();
+      }
+      return;
+    }
+    if(LV.timer)return;
+    LV.timer=setTimeout(function(){LV.timer=0;var el=document.querySelector("#msg"+CHAT.indexOf(last)+" .msg-body");if(el)el.innerHTML=mdHTML(LV.txt);},100);
+  }
+  xiChat(xzSys(),msgs,XZ2.maxTokens(),4,function(part){
+    clearTimeout(LV.timer);LV.timer=0;LV.shown=false;last.live=false;last.wait=false;last.cont=true;last.text=part;
+    if(XZ.open){if(LV.any)keepPaint();else paintChat();}
+  },function(err,txt){
+    clearTimeout(LV.timer);LV.timer=0;last.live=false;
     last.wait=false;last.cont=false;foldOld();last.fold=false;last.ts=now();
     if(err){last.text=err;last.err=true;last.ok=false;}else{last.text=txt;last.ok=true;}
-    chatBusy=false;saveChat();if(XZ.open)paintChat();else toast(T("小智回答了"));
-  });
+    chatBusy=false;saveChat();if(XZ.open){if(LV.any)keepPaint();else paintChat();}else toast(T("小智回答了"));
+  },liveShow);
 }
 function xzClick(b){
   var a=b.getAttribute("data-xa"),i=+b.getAttribute("data-i"),m=CHAT[i];
@@ -2169,8 +2237,8 @@ loadPack(L(),function(){
 });
 
 </script>
-<script src="coread.js?v=2.0.202611271200-xz1103-au1103-xzm1103-rf1105-cs1109-nv1109-ac1111-lg1111-ml1127"></script>
-<script src="gxa.js?v=2.0.202611271200-xz1103-au1103-xzm1103-rf1105-cs1109-nv1109-ac1111-lg1111-ml1127"></script>
+<script src="coread.js?v=2.0.202611271200-xz1103-au1103-xzm1103-rf1105-cs1109-nv1109-ac1111-lg1111-ml1127-st1205"></script>
+<script src="gxa.js?v=2.0.202611271200-xz1103-au1103-xzm1103-rf1105-cs1109-nv1109-ac1111-lg1111-ml1127-st1205"></script>
 <script id="k321meet">window.K321MEET_CFG={wrap:'viewHome',marker:'',rerender:function(){try{render()}catch(e){}},lang:function(){try{var l=LX();return l==='en'?'en':l==='zs'?'sc':'tc'}catch(e){return 'tc'}}};
 /* 國度321空中團契 · 首頁「下一堂聚會／一鍵加入聚會／聚會時間與奉獻支持」 k321meet v1 */
 (function () {
@@ -2434,7 +2502,7 @@ loadPack(L(),function(){
 })();
 </script>
 <script src="xzm.js?v=xzm1127"></script>
-<script src="cpar.js?v=2.0.202611271200-xz1103-au1103-xzm1103-rf1105-cs1109-nv1109-ac1111-lg1111-ml1127"></script>
+<script src="cpar.js?v=2.0.202611271200-xz1103-au1103-xzm1103-rf1105-cs1109-nv1109-ac1111-lg1111-ml1127-st1205"></script>
 <script>try{XZM.install(XZM.preset.lesson());}catch(e){}</script>
 <script src="../321steward/k321acct.js?v=ac1111"></script>
 <script src="k321acct-addon.js?v=ac1111"></script>
