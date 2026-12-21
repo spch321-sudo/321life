@@ -1144,7 +1144,7 @@ app.addEventListener("click",function(e){
     jdraft=null;render();toast(T("已儲存，榮耀歸給耶穌"));
   }
 });
-var APPVER="2.0.202611271200-xz1103-au1103-xzm1103-rf1105-cs1109-nv1109-ac1111-lg1111-ml1127-st1205-pn1220-gn1220bc-gn1220-bg1221h";
+var APPVER="2.0.202611271200-xz1103-au1103-xzm1103-rf1105-cs1109-nv1109-ac1111-lg1111-ml1127-st1205-pn1220-gn1220bc-gn1220-bg1221h-sp1222";
 var SVC={xz:XI_ENDPOINT,tts:"https://azure-tts.spch321.workers.dev",model:XI_MODEL};
 var VOICES={
   ko:[["ko-KR-InJoonNeural","인준"],["ko-KR-SunHiNeural","선희"],["ko-KR-HyunsuMultilingualNeural","현수"]],
@@ -1155,6 +1155,9 @@ var VOICES={
   zs:[["zh-CN-Yunfan:DragonHDLatestNeural","雲帆"],["zh-CN-Xiaochen:DragonHDLatestNeural","曉辰"],["zh-TW-YunJheNeural","雲哲"]],
   en:[["en-US-AndrewNeural","Andrew"],["en-US-EmmaNeural","Emma"],["en-US-BrianNeural","Brian"]]};
 var RATES=["+0%","-12%","+12%"];
+/* sp1222：雲端一律用正常語速合成（同一句話共用一份錄音），快慢改由手機 playbackRate 調整（音調不變） */
+function ttsPR(){return 1+(parseFloat(RATES[SET.rate||0])||0)/100;}
+function ttsApplyRate(a){try{var f=ttsPR();a.defaultPlaybackRate=f;a.playbackRate=f;a.preservesPitch=true;a.webkitPreservesPitch=true;}catch(e){}}
 var HL=lsGet("r321-life-hl",{}),FAV=lsGet("r321-life-fav",[]),CHAT=lsGet("r321-life-chat",[]);
 function saveHL(){lsSet("r321-life-hl",HL);}
 function saveFav(){lsSet("r321-life-fav",FAV);}
@@ -1223,7 +1226,7 @@ function setClick(b){
   if(n==="font"){SET.font=+v;saveSet();applyChrome();}
   else if(n==="theme"){SET.theme=v;saveSet();applyChrome();}
   else if(n==="voice"){SET.voice=+v;saveSet();stopAll();speakText(T("平安！我來為你朗讀。"),"try");}
-  else if(n==="rate"){SET.rate=+v;saveSet();stopAll();}
+  else if(n==="rate"){SET.rate=+v;saveSet();try{if(ttsEl)ttsApplyRate(ttsEl);}catch(e){}stopAll();}
   else if(n==="human"){SET.human=v==="1";saveSet();stopAll();}
   else if(n==="aud"){SET.aud=v;saveSet();if(XZ.open)drawXz();}
   toast(T("已更新設定"));openSettings();
@@ -1741,7 +1744,7 @@ function ajaxBuf(url,body,cb,ms){
 /* ===== rf1105 朗讀升級（規格見 321-bible-app-v2-tts-upgrade）：音檔本機快取、雲端失敗快速回復與斷路器、看門狗、睡前定時 ===== */
 var TTS_CACHE_NAME="tts-life321",TTS_CACHE_MAX=300,ttsDownUntil=0,ttsWdT=0,ttsSleep={mode:0,tm:0,fade:0};
 function ttsHash(s){var a=2166136261,b=5381,i,c;s=String(s);for(i=0;i<s.length;i++){c=s.charCodeAt(i);a^=c;a=(a*16777619)>>>0;b=((b*33)^c)>>>0;}return a.toString(36)+b.toString(36)+s.length.toString(36);}
-function ttsCacheKey(text){return location.origin+"/__tts/life321/"+ttsHash([voiceName(),RATES[SET.rate||0],"140|140|260",text].join("|"));}
+function ttsCacheKey(text){return location.origin+"/__tts/life321/"+ttsHash([voiceName(),"+0%","140|140|260",text].join("|"));}
 function ttsCacheGet(text,cb){
   try{if(!window.caches||!window.Promise){cb(null);return;}
     caches.open(TTS_CACHE_NAME).then(function(c){return c.match(ttsCacheKey(text));}).then(function(r){return r?r.arrayBuffer():null;}).then(function(b){cb(b&&b.byteLength>128?b:null);},function(){cb(null);});
@@ -1765,7 +1768,7 @@ function ttsFetch(text,cb,tries,quick){
 /* 一般 15 秒×3 次；快速（第一段或剛失敗過）6 秒×2 次。失敗後 20 秒內其餘沒快取的段落立刻放棄雲端、改用裝置語音 */
 function ttsFetchNet(text,cb,tries,quick){
   if(now()<ttsDownUntil){ttsLastErr="paused";cb(null);return;}
-  ajaxBuf(SVC.tts,{voice:voiceName(),rate:RATES[SET.rate||0],sil:140,silc:140,sile:260,text:text},function(st,buf){
+  ajaxBuf(SVC.tts,{voice:voiceName(),rate:"+0%",sil:140,silc:140,sile:260,text:text},function(st,buf){
     if(st===200&&buf&&buf.byteLength>128){ttsCachePut(text,buf);cb(URL.createObjectURL(new Blob([buf],{type:"audio/mpeg"})));return;}
     ttsLastErr=st>0?"http "+st:(st<0?"timeout":"network");
     if(tries<(quick?1:TTS_RETRY.length))setTimeout(function(){ttsFetchNet(text,cb,tries+1,quick);},TTS_RETRY[tries]);
@@ -1867,9 +1870,9 @@ function ttsPlayFrom(i){
     if(!live())return;
     for(var k=i+1;k<=i+TTS_LOOK;k++)ttsPrefetch(k);if(!spk.on||spk.abort)return;var url=spk.cache[i];
     if(!url){ttsNativeFrom(i);return;}
-    var a=ttsAudio();a.onended=null;a.onerror=null;a.ontimeupdate=null;a.src=url;
+    var a=ttsAudio();a.onended=null;a.onerror=null;a.ontimeupdate=null;ttsApplyRate(a);a.src=url;ttsApplyRate(a);
     ttsWd(ttsWdMs(ttsPrep(spk.items[i].text).length),function(){if(live())ttsNativeFrom(i);});
-    a.onloadedmetadata=a.ondurationchange=function(){var d=a.duration;if(d&&isFinite(d)&&live())ttsWd(d*1000+5000,function(){if(live())ttsNativeFrom(i);});};
+    a.onloadedmetadata=a.ondurationchange=function(){var d=a.duration;if(d&&isFinite(d)&&live())ttsWd(d*1000/(a.playbackRate||1)+5000,function(){if(live())ttsNativeFrom(i);});};
     a.ontimeupdate=function(){if(!live())return;var d=a.duration;if(d&&isFinite(d))raProgress(spk.items[i],a.currentTime/d);};
     a.onended=function(){a.ontimeupdate=null;ttsWd(0);if(live())ttsPlayFrom(i+1);};
     a.onerror=function(){if(live())ttsNativeFrom(i);};
@@ -1910,9 +1913,9 @@ function speakText(text,key,onEnd){
       if(sayKey!==key)return;
       if(k<parts.length)get(k,function(){});
       var a;
-      if(url){a=ttsAudio();a.onended=function(){ttsWd(0);step();};a.onerror=function(){nat(n);};a.ontimeupdate=null;a.src=url;
+      if(url){a=ttsAudio();a.onended=function(){ttsWd(0);step();};a.onerror=function(){nat(n);};a.ontimeupdate=null;ttsApplyRate(a);a.src=url;ttsApplyRate(a);
         ttsWd(ttsWdMs(parts[n].length),function(){if(sayKey===key)nat(n);});
-        a.onloadedmetadata=a.ondurationchange=function(){var d=a.duration;if(d&&isFinite(d)&&sayKey===key)ttsWd(d*1000+5000,function(){if(sayKey===key)nat(n);});};
+        a.onloadedmetadata=a.ondurationchange=function(){var d=a.duration;if(d&&isFinite(d)&&sayKey===key)ttsWd(d*1000/(a.playbackRate||1)+5000,function(){if(sayKey===key)nat(n);});};
         var p=a.play();if(p&&p["catch"])p["catch"](function(){nat(n);});}
       else nat(n);
     });
@@ -2309,8 +2312,8 @@ loadPack(L(),function(){
 });
 
 </script>
-<script src="coread.js?v=2.0.202611271200-xz1103-au1103-xzm1103-rf1105-cs1109-nv1109-ac1111-lg1111-ml1127-st1205-pn1220-gn1220bc-gn1220-bg1221h"></script>
-<script src="gxa.js?v=2.0.202611271200-xz1103-au1103-xzm1103-rf1105-cs1109-nv1109-ac1111-lg1111-ml1127-st1205-pn1220-gn1220bc-gn1220-bg1221h"></script>
+<script src="coread.js?v=2.0.202611271200-xz1103-au1103-xzm1103-rf1105-cs1109-nv1109-ac1111-lg1111-ml1127-st1205-pn1220-gn1220bc-gn1220-bg1221h-sp1222"></script>
+<script src="gxa.js?v=2.0.202611271200-xz1103-au1103-xzm1103-rf1105-cs1109-nv1109-ac1111-lg1111-ml1127-st1205-pn1220-gn1220bc-gn1220-bg1221h-sp1222"></script>
 <script id="k321meet">window.K321MEET_CFG={wrap:'viewHome',marker:'',rerender:function(){try{render()}catch(e){}},lang:function(){try{var l=LX();return l==='en'?'en':l==='zs'?'sc':'tc'}catch(e){return 'tc'}}};
 /* 國度321空中團契 · 首頁「下一堂聚會／一鍵加入聚會／聚會時間與奉獻支持」 k321meet v1 */
 (function () {
@@ -2574,7 +2577,7 @@ loadPack(L(),function(){
 })();
 </script>
 <script src="xzm.js?v=xzm1127"></script>
-<script src="cpar.js?v=2.0.202611271200-xz1103-au1103-xzm1103-rf1105-cs1109-nv1109-ac1111-lg1111-ml1127-st1205-pn1220-gn1220bc-gn1220-bg1221h"></script>
+<script src="cpar.js?v=2.0.202611271200-xz1103-au1103-xzm1103-rf1105-cs1109-nv1109-ac1111-lg1111-ml1127-st1205-pn1220-gn1220bc-gn1220-bg1221h-sp1222"></script>
 <script>try{XZM.install(XZM.preset.lesson());}catch(e){}</script>
 <script src="../321steward/k321acct.js?v=ac1111"></script>
 <script src="k321acct-addon.js?v=ac1111"></script>
