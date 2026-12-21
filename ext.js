@@ -331,7 +331,7 @@ var REF_ONE=/^\s*(?:(?:參|参|見|见|另見|另见|參看|参看|參考|参考
 function isRefParen(inner){var ps=String(inner).split(/[；;、，,]/),ok=0;for(var i=0;i<ps.length;i++){if(!trim(ps[i]))continue;if(!REF_ONE.test(ps[i]))return false;ok++;}return ok>0;}
 function dropRefParens(x){return x.replace(/([，,]?\s*(?:參|参|見|见|see|cf\.?)\s*)?[（(]([^（）()]{1,80})[）)]/g,function(m,lead,inner){return isRefParen(inner)?"":m;});}
 /* 321-reading-pronunciation 2026-12-20 */
-var PRE321G = [[/[種种]地/g,'眾第'],[/看中/g,'看眾'],[/[處处]女/g,'楚女']].concat([[/同行/g,"同形"],
+var PRE321G = [[/[種种]地/g,'眾第'],[/看中/g,'看眾'],[/[處处]女/g,'楚女']].concat([[/多行(?=神蹟|神迹|奇事|奇蹟|奇迹|不義|不义|善事)/g,'多形'],[/同行/g,"同形"],
  [/倒嚼/g,"倒叫"],
  [/切切/g,"怯怯"],
  [/(本|名|身|福|[緣缘])分/g,"$1份"],

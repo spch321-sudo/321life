@@ -1144,7 +1144,7 @@ app.addEventListener("click",function(e){
     jdraft=null;render();toast(T("已儲存，榮耀歸給耶穌"));
   }
 });
-var APPVER="2.0.202611271200-xz1103-au1103-xzm1103-rf1105-cs1109-nv1109-ac1111-lg1111-ml1127-st1205-pn1220-gn1220bc-gn1220-bg1221h-sp1222";
+var APPVER="2.0.202611271200-xz1103-au1103-xzm1103-rf1105-cs1109-nv1109-ac1111-lg1111-ml1127-st1205-pn1220-gn1220bc-gn1220-bg1221h-sp1222-pn1222";
 var SVC={xz:XI_ENDPOINT,tts:"https://azure-tts.spch321.workers.dev",model:XI_MODEL};
 var VOICES={
   ko:[["ko-KR-InJoonNeural","인준"],["ko-KR-SunHiNeural","선희"],["ko-KR-HyunsuMultilingualNeural","현수"]],
@@ -1690,7 +1690,7 @@ var PRE321G = [[/[種种]地/g,'眾第'],[/看中/g,'看眾'],[/[處处]女/g,'�
  [/撒[縵缦]/g,"仨縵"]]);
 function pre321g(x){for(var i=0;i<PRE321G.length;i++)x=x.replace(PRE321G[i][0],PRE321G[i][1]);return x}
 var TTS_FIX = [
-  [/(與主|與神|與祂|與他|與你|與我|一起|彼此|和主|跟主|同心)同行/g, '$1同形'], [/(与主|与神|与祂|与他|与你|与我|一起|彼此|和主|跟主|同心)同行/g, '$1同形'],
+  [/多行(?=神蹟|神迹|奇事|奇蹟|奇迹|不義|不义|善事)/g,'多形'],[/(與主|與神|與祂|與他|與你|與我|一起|彼此|和主|跟主|同心)同行/g, '$1同形'], [/(与主|与神|与祂|与他|与你|与我|一起|彼此|和主|跟主|同心)同行/g, '$1同形'],
   [/重生/g, '蟲生'], [/重擔/g, '眾擔'], [/重担/g, '众担'],
   [/差遣/g, '拆遣'], [/差派/g, '拆派'], [/差役/g, '拆役'],
   [/背起/g, '揹起'], [/背負/g, '揹負'], [/背负/g, '揹负'], [/背著/g, '揹著'], [/背着/g, '揹着'],
@@ -2312,8 +2312,8 @@ loadPack(L(),function(){
 });
 
 </script>
-<script src="coread.js?v=2.0.202611271200-xz1103-au1103-xzm1103-rf1105-cs1109-nv1109-ac1111-lg1111-ml1127-st1205-pn1220-gn1220bc-gn1220-bg1221h-sp1222"></script>
-<script src="gxa.js?v=2.0.202611271200-xz1103-au1103-xzm1103-rf1105-cs1109-nv1109-ac1111-lg1111-ml1127-st1205-pn1220-gn1220bc-gn1220-bg1221h-sp1222"></script>
+<script src="coread.js?v=2.0.202611271200-xz1103-au1103-xzm1103-rf1105-cs1109-nv1109-ac1111-lg1111-ml1127-st1205-pn1220-gn1220bc-gn1220-bg1221h-sp1222-pn1222"></script>
+<script src="gxa.js?v=2.0.202611271200-xz1103-au1103-xzm1103-rf1105-cs1109-nv1109-ac1111-lg1111-ml1127-st1205-pn1220-gn1220bc-gn1220-bg1221h-sp1222-pn1222"></script>
 <script id="k321meet">window.K321MEET_CFG={wrap:'viewHome',marker:'',rerender:function(){try{render()}catch(e){}},lang:function(){try{var l=LX();return l==='en'?'en':l==='zs'?'sc':'tc'}catch(e){return 'tc'}}};
 /* 國度321空中團契 · 首頁「下一堂聚會／一鍵加入聚會／聚會時間與奉獻支持」 k321meet v1 */
 (function () {
@@ -2577,7 +2577,7 @@ loadPack(L(),function(){
 })();
 </script>
 <script src="xzm.js?v=xzm1127"></script>
-<script src="cpar.js?v=2.0.202611271200-xz1103-au1103-xzm1103-rf1105-cs1109-nv1109-ac1111-lg1111-ml1127-st1205-pn1220-gn1220bc-gn1220-bg1221h-sp1222"></script>
+<script src="cpar.js?v=2.0.202611271200-xz1103-au1103-xzm1103-rf1105-cs1109-nv1109-ac1111-lg1111-ml1127-st1205-pn1220-gn1220bc-gn1220-bg1221h-sp1222-pn1222"></script>
 <script>try{XZM.install(XZM.preset.lesson());}catch(e){}</script>
 <script src="../321steward/k321acct.js?v=ac1111"></script>
 <script src="k321acct-addon.js?v=ac1111"></script>
