@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="zh-Hant-TW">
-<head><script>(function(){try{var q=location.search,m=q.match(/[?&]join=([A-Za-z0-9]{6})/);if(m){sessionStorage.setItem('cr_j',JSON.stringify({j:m[1],s:/[?&]screen=1/.test(q)?1:0,t:Date.now()}));}else{var o=JSON.parse(sessionStorage.getItem('cr_j')||'null');if(o&&Date.now()-o.t<20000){history.replaceState(null,'',location.pathname+'?join='+o.j+(o.s?'&screen=1':'')+location.hash);}}if(/[?&]screen=1/.test(location.search))window.CR_SCREEN=true;}catch(e){}})();</script>
+<head>
+<script>/* xc321-native：裝置語音，中文優先曉辰 */(function(){try{var ss=window.speechSynthesis;if(!ss||ss.__xc)return;var sp=ss.speak.bind(ss);ss.__xc=1;ss.speak=function(u){try{if(u&&!u.voice&&/^zh/i.test(u.lang||'')){var vs=ss.getVoices()||[];for(var i=0;i<vs.length;i++){if(/曉辰|晓辰|Xiaochen/i.test(vs[i].name||'')){u.voice=vs[i];u.lang=vs[i].lang||u.lang;break;}}}}catch(e){}return sp(u);};}catch(e){}})();</script>
+<script>(function(){try{var q=location.search,m=q.match(/[?&]join=([A-Za-z0-9]{6})/);if(m){sessionStorage.setItem('cr_j',JSON.stringify({j:m[1],s:/[?&]screen=1/.test(q)?1:0,t:Date.now()}));}else{var o=JSON.parse(sessionStorage.getItem('cr_j')||'null');if(o&&Date.now()-o.t<20000){history.replaceState(null,'',location.pathname+'?join='+o.j+(o.s?'&screen=1':'')+location.hash);}}if(/[?&]screen=1/.test(location.search))window.CR_SCREEN=true;}catch(e){}})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>321生命操練</title>
@@ -1144,7 +1146,7 @@ app.addEventListener("click",function(e){
     jdraft=null;render();toast(T("已儲存，榮耀歸給耶穌"));
   }
 });
-var APPVER="2.0.202611271200-xz1103-au1103-xzm1103-rf1105-cs1109-nv1109-ac1111-lg1111-ml1127-st1205-pn1220-gn1220bc-gn1220-bg1221h-sp1222-pn1222";
+var APPVER="2.0.202611271200-xz1103-au1103-xzm1103-rf1105-cs1109-nv1109-ac1111-lg1111-ml1127-st1205-pn1220-gn1220bc-gn1220-bg1221h-sp1222-pn1222-xc1224";
 var SVC={xz:XI_ENDPOINT,tts:"https://azure-tts.spch321.workers.dev",model:XI_MODEL};
 var VOICES={
   ko:[["ko-KR-InJoonNeural","인준"],["ko-KR-SunHiNeural","선희"],["ko-KR-HyunsuMultilingualNeural","현수"]],
@@ -1213,7 +1215,7 @@ function openSettings(){
     '<div class="setrow"><span>'+T("語言")+'</span>'+segBtns("lang",[["zh","繁體"],["zs","简体"],["en","English"],["ko","한국어"],["ja","日本語"],["id","Indonesia"],["ceb","Cebuano"]],L())+'</div>'+
     '<div class="setrow"><span>'+T("字級")+'</span>'+segBtns("font",[[0,T("標準")],[1,T("大")],[2,T("特大")],[3,T("超大")]],SET.font||0)+'</div>'+
     '<div class="setrow"><span>'+T("主題")+'</span>'+segBtns("theme",[["",T("自動")],["light",T("淺色")],["dark",T("深色")]],SET.theme||"")+'</div>'+
-    '<div class="setrow"><span>'+T("朗讀語音")+'</span>'+segBtns("voice",vs,SET.voice||0)+'</div>'+
+    '<div class="setrow"><span>'+T("朗讀語音")+'</span>'+segBtns("voice",vs,vIdx())+'</div>'+
     '<div class="setrow"><span>'+T("朗讀速度")+'</span>'+segBtns("rate",[[1,T("慢")],[0,T("正常")],[2,T("快")]],SET.rate||0)+'</div>'+
     '<div class="setrow"><span>'+T("真人語音")+'</span>'+segBtns("human",[[1,T("開")],[0,T("關（用手機內建語音）")]],SET.human?1:0)+'</div>'+
     '<div class="setrow"><span>'+T("小智")+'</span>'+XZ2.settingsHtml()+'</div>'+
@@ -1225,7 +1227,7 @@ function setClick(b){
   if(n==="lang"){switchLang(v);setTimeout(openSettings,60);return;}
   if(n==="font"){SET.font=+v;saveSet();applyChrome();}
   else if(n==="theme"){SET.theme=v;saveSet();applyChrome();}
-  else if(n==="voice"){SET.voice=+v;saveSet();stopAll();speakText(T("平安！我來為你朗讀。"),"try");}
+  else if(n==="voice"){SET.voice=+v;SET.xv=1;saveSet();stopAll();speakText(T("平安！我來為你朗讀。"),"try");}
   else if(n==="rate"){SET.rate=+v;saveSet();try{if(ttsEl)ttsApplyRate(ttsEl);}catch(e){}stopAll();}
   else if(n==="human"){SET.human=v==="1";saveSet();stopAll();}
   else if(n==="aud"){SET.aud=v;saveSet();if(XZ.open)drawXz();}
@@ -1732,7 +1734,8 @@ function ttsPrep(s){
   x=x.replace(/[「」『』（）()〔〕\[\]《》〈〉*#>`_~|]/g,"").replace(/[—－]{1,2}/g,"，").replace(/→/g,"，").replace(/321/g,"三二一").replace(/920/g,"九二零").replace(/235/g,"二三五");
   if(!isNZ()){ x = pre321g(x); eachA(TTS_FIX,function(f){x=x.replace(f[0],f[1]);}); x = x.replace(/[長长掌]子/g, '掌紫'); }return trim(x.replace(/[ \t]{2,}/g," "));
 }
-function voiceName(){var v=VOICES[L()],i=SET.voice||0;return (v[i]||v[0])[0];}
+function vIdx(){var v=VOICES[L()]||VOICES.zh;if(SET.xv)return SET.voice||0;for(var i=0;i<v.length;i++)if(/Xiaochen/.test(v[i][0]))return i;return 0;}   /* 預設朗讀聲音：曉辰；自己選過（xv）才照選擇 */
+ function voiceName(){var v=VOICES[L()],i=vIdx();return (v[i]||v[0])[0];}
 function ttsAudio(){if(!ttsEl){ttsEl=new Audio();ttsEl.preload="auto";try{ttsEl.setAttribute("playsinline","");}catch(e){}}return ttsEl;}
 function ttsUnlock(){if(ttsUnlocked)return;try{var a=ttsAudio();a.src=SILENT_WAV;var p=a.play();if(p&&p.then)p.then(function(){ttsUnlocked=true;},function(){});else ttsUnlocked=true;}catch(e){}}
 function ajaxBuf(url,body,cb,ms){
@@ -2312,8 +2315,8 @@ loadPack(L(),function(){
 });
 
 </script>
-<script src="coread.js?v=2.0.202611271200-xz1103-au1103-xzm1103-rf1105-cs1109-nv1109-ac1111-lg1111-ml1127-st1205-pn1220-gn1220bc-gn1220-bg1221h-sp1222-pn1222"></script>
-<script src="gxa.js?v=2.0.202611271200-xz1103-au1103-xzm1103-rf1105-cs1109-nv1109-ac1111-lg1111-ml1127-st1205-pn1220-gn1220bc-gn1220-bg1221h-sp1222-pn1222"></script>
+<script src="coread.js?v=2.0.202611271200-xz1103-au1103-xzm1103-rf1105-cs1109-nv1109-ac1111-lg1111-ml1127-st1205-pn1220-gn1220bc-gn1220-bg1221h-sp1222-pn1222-xc1224"></script>
+<script src="gxa.js?v=2.0.202611271200-xz1103-au1103-xzm1103-rf1105-cs1109-nv1109-ac1111-lg1111-ml1127-st1205-pn1220-gn1220bc-gn1220-bg1221h-sp1222-pn1222-xc1224"></script>
 <script id="k321meet">window.K321MEET_CFG={wrap:'viewHome',marker:'',rerender:function(){try{render()}catch(e){}},lang:function(){try{var l=LX();return l==='en'?'en':l==='zs'?'sc':'tc'}catch(e){return 'tc'}}};
 /* 國度321空中團契 · 首頁「下一堂聚會／一鍵加入聚會／聚會時間與奉獻支持」 k321meet v1 */
 (function () {
@@ -2577,7 +2580,7 @@ loadPack(L(),function(){
 })();
 </script>
 <script src="xzm.js?v=xzm1127"></script>
-<script src="cpar.js?v=2.0.202611271200-xz1103-au1103-xzm1103-rf1105-cs1109-nv1109-ac1111-lg1111-ml1127-st1205-pn1220-gn1220bc-gn1220-bg1221h-sp1222-pn1222"></script>
+<script src="cpar.js?v=2.0.202611271200-xz1103-au1103-xzm1103-rf1105-cs1109-nv1109-ac1111-lg1111-ml1127-st1205-pn1220-gn1220bc-gn1220-bg1221h-sp1222-pn1222-xc1224"></script>
 <script>try{XZM.install(XZM.preset.lesson());}catch(e){}</script>
 <script src="../321steward/k321acct.js?v=ac1111"></script>
 <script src="k321acct-addon.js?v=ac1111"></script>

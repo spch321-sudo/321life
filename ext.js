@@ -65,7 +65,7 @@ function openSettings(){
     '<div class="setrow"><span>'+T("語言")+'</span>'+segBtns("lang",[["zh","繁體"],["zs","简体"],["en","English"]],L())+'</div>'+
     '<div class="setrow"><span>'+T("字級")+'</span>'+segBtns("font",[[0,T("標準")],[1,T("大")],[2,T("特大")],[3,T("超大")]],SET.font||0)+'</div>'+
     '<div class="setrow"><span>'+T("主題")+'</span>'+segBtns("theme",[["",T("自動")],["light",T("淺色")],["dark",T("深色")]],SET.theme||"")+'</div>'+
-    '<div class="setrow"><span>'+T("朗讀語音")+'</span>'+segBtns("voice",vs,SET.voice||0)+'</div>'+
+    '<div class="setrow"><span>'+T("朗讀語音")+'</span>'+segBtns("voice",vs,vIdx())+'</div>'+
     '<div class="setrow"><span>'+T("朗讀速度")+'</span>'+segBtns("rate",[[1,T("慢")],[0,T("正常")],[2,T("快")]],SET.rate||0)+'</div>'+
     '<div class="setrow"><span>'+T("真人語音")+'</span>'+segBtns("human",[[1,T("開")],[0,T("關（用手機內建語音）")]],SET.human?1:0)+'</div>'+
     '<div class="setrow"><span>'+T("小智")+'</span>'+XZ2.settingsHtml()+'</div>'+
@@ -77,7 +77,7 @@ function setClick(b){
   if(n==="lang"){switchLang(v);setTimeout(openSettings,60);return;}
   if(n==="font"){SET.font=+v;saveSet();applyChrome();}
   else if(n==="theme"){SET.theme=v;saveSet();applyChrome();}
-  else if(n==="voice"){SET.voice=+v;saveSet();stopAll();speakText(T("平安！我來為你朗讀。"),"try");}
+  else if(n==="voice"){SET.voice=+v;SET.xv=1;saveSet();stopAll();speakText(T("平安！我來為你朗讀。"),"try");}
   else if(n==="rate"){SET.rate=+v;saveSet();stopAll();}
   else if(n==="human"){SET.human=v==="1";saveSet();stopAll();}
   else if(n==="aud"){SET.aud=v;saveSet();if(XZ.open)drawXz();}
@@ -409,7 +409,8 @@ function ttsPrep(s){
   x=x.replace(/[「」『』（）()〔〕\[\]《》〈〉*#>`_~|]/g,"").replace(/[—－]{1,2}/g,"，").replace(/→/g,"，").replace(/321/g,"三二一").replace(/920/g,"九二零").replace(/235/g,"二三五");
   { x = pre321g(x); eachA(TTS_FIX,function(f){x=x.replace(f[0],f[1]);}); x = x.replace(/[長长掌]子/g, '掌紫'); }return trim(x.replace(/[ \t]{2,}/g," "));
 }
-function voiceName(){var v=VOICES[L()],i=SET.voice||0;return (v[i]||v[0])[0];}
+function vIdx(){var v=VOICES[L()]||VOICES.zh;if(SET.xv)return SET.voice||0;for(var i=0;i<v.length;i++)if(/Xiaochen/.test(v[i][0]))return i;return 0;}   /* 預設朗讀聲音：曉辰；自己選過（xv）才照選擇 */
+ function voiceName(){var v=VOICES[L()],i=vIdx();return (v[i]||v[0])[0];}
 function ttsAudio(){if(!ttsEl){ttsEl=new Audio();ttsEl.preload="auto";try{ttsEl.setAttribute("playsinline","");}catch(e){}}return ttsEl;}
 function ttsUnlock(){if(ttsUnlocked)return;try{var a=ttsAudio();a.src=SILENT_WAV;var p=a.play();if(p&&p.then)p.then(function(){ttsUnlocked=true;},function(){});else ttsUnlocked=true;}catch(e){}}
 function ajaxBuf(url,body,cb){
